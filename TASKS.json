@@ -1,0 +1,170 @@
+{
+  "project": "lowball",
+  "description": "CLI tool to scrape vehicle listings and send lowball SMS offers via Messages.app",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Project scaffolding & config system",
+      "story": "US-001",
+      "status": "pending",
+      "priority": "critical",
+      "depends_on": [],
+      "description": "Set up Python project with pyproject.toml, Typer CLI entrypoint, and TOML config system at ~/.lowball/config.toml. Deps: typer, playwright, rich, tomli. Create `lowball config show` and `lowball config set` commands. Config keys: daily_send_cap (default 20), offer_percentage (default 30), send_delay_seconds (default 5).",
+      "files": [
+        "pyproject.toml",
+        "src/lowball/__init__.py",
+        "src/lowball/cli.py",
+        "src/lowball/config.py"
+      ]
+    },
+    {
+      "id": "T-002",
+      "title": "SQLite database schema & initialization",
+      "story": "US-002",
+      "status": "pending",
+      "priority": "critical",
+      "depends_on": ["T-001"],
+      "description": "Create DB module that auto-initializes ~/.lowball/lowball.db with tables: searches (id, url, platform, added_at), listings (id, platform, external_id, url, title, make, model, year, mileage, price_asking, currency, seller_phone, seller_name, scraped_at, status DEFAULT 'pending'), messages (id, listing_id FK, phone_to, body, offer_amount, sent_at, status). UNIQUE on (platform, external_id). Enable WAL mode. Simple schema_version table.",
+      "files": [
+        "src/lowball/db.py"
+      ]
+    },
+    {
+      "id": "T-003",
+      "title": "Search URL management commands",
+      "story": "US-003",
+      "status": "pending",
+      "priority": "high",
+      "depends_on": ["T-002"],
+      "description": "Implement `lowball search add/list/remove` commands. Validate URL hostname is mobile.de or autoplius.lt. Auto-detect platform. Store in searches table. Pretty-print with rich tables.",
+      "files": [
+        "src/lowball/cli.py",
+        "src/lowball/searches.py"
+      ]
+    },
+    {
+      "id": "T-004",
+      "title": "mobile.de scraper",
+      "story": "US-004",
+      "status": "pending",
+      "priority": "critical",
+      "depends_on": ["T-002"],
+      "description": "Playwright-based scraper for mobile.de. Load search URL, paginate through results, visit each listing page. Extract: title, make, model, year, mileage, price, currency, seller phone (click 'show number' button), seller name, listing URL. Use playwright-stealth for anti-bot. Random delays 2-5s between pages. Handle cookie consent. Dedup by external_id. Progress bar with rich. `lowball scrape` (all) or `lowball scrape --url <url>` (single).",
+      "files": [
+        "src/lowball/scrapers/__init__.py",
+        "src/lowball/scrapers/mobile_de.py",
+        "src/lowball/cli.py"
+      ]
+    },
+    {
+      "id": "T-005",
+      "title": "autoplius.lt scraper",
+      "story": "US-005",
+      "status": "pending",
+      "priority": "critical",
+      "depends_on": ["T-002"],
+      "description": "Same structure as mobile.de scraper but with autoplius.lt-specific selectors. Extract same fields. Handle pagination, phone number reveal, deduplication. Likely simpler (less anti-bot).",
+      "files": [
+        "src/lowball/scrapers/autoplius_lt.py"
+      ]
+    },
+    {
+      "id": "T-006",
+      "title": "Messages.app SMS sender module",
+      "story": "US-006",
+      "status": "pending",
+      "priority": "critical",
+      "depends_on": ["T-001"],
+      "description": "Create module that sends SMS via macOS Messages.app using AppleScript (osascript). send_sms(to, body) function. Normalize phone to E.164. Verify Messages.app is running. Configurable delay between sends. `lowball sms test <phone>` command. Handle errors: Messages.app not running, SMS forwarding off, no Accessibility permission. Prerequisites doc: iPhone SMS forwarding enabled, Messages.app open, Terminal has Accessibility permission.",
+      "files": [
+        "src/lowball/sms.py",
+        "src/lowball/cli.py"
+      ]
+    },
+    {
+      "id": "T-007",
+      "title": "Message templates (DE & LT)",
+      "story": "US-007",
+      "status": "pending",
+      "priority": "high",
+      "depends_on": [],
+      "description": "German and Lithuanian SMS templates. Variables: {make}, {model}, {year}, {price_asking}, {offer_amount}, {currency}. Polite, direct. Under 160 chars if possible. `lowball template show <platform>` to preview with sample data.",
+      "files": [
+        "src/lowball/templates.py",
+        "src/lowball/cli.py"
+      ]
+    },
+    {
+      "id": "T-008",
+      "title": "Send lowball offers command",
+      "story": "US-008",
+      "status": "pending",
+      "priority": "critical",
+      "depends_on": ["T-004", "T-005", "T-006", "T-007"],
+      "description": "Implement `lowball send`. Query pending listings. Calculate offer = price * (1 - pct/100). Compose from template. Preview table + y/n (or --confirm). Enforce daily cap. Send via Messages.app. Record in messages table. Update listing status. Skip no-phone listings. Delay between sends. Summary: X sent, Y skipped. --dry-run for preview only.",
+      "files": [
+        "src/lowball/sender.py",
+        "src/lowball/cli.py"
+      ]
+    },
+    {
+      "id": "T-009",
+      "title": "Response tracking via Messages.app DB",
+      "story": "US-009",
+      "status": "pending",
+      "priority": "high",
+      "depends_on": ["T-008"],
+      "description": "Read ~/Library/Messages/chat.db to find replies from seller phone numbers. Cross-ref phone numbers from our messages table with chat.db handle/message tables. `lowball responses` shows replies. Update listing status to 'responded'. Requires Full Disk Access for Terminal. Show clear error + instructions if permission denied.",
+      "files": [
+        "src/lowball/responses.py",
+        "src/lowball/cli.py"
+      ]
+    },
+    {
+      "id": "T-010",
+      "title": "Listing/message/response viewer commands",
+      "story": "US-010",
+      "status": "pending",
+      "priority": "medium",
+      "depends_on": ["T-002"],
+      "description": "CLI commands: `lowball listings [--status pending|messaged|responded]`, `lowball messages`, `lowball stats`. Use rich tables. Stats: total scraped, messaged, responded, response rate %.",
+      "files": [
+        "src/lowball/cli.py",
+        "src/lowball/views.py"
+      ]
+    },
+    {
+      "id": "T-011",
+      "title": "Dry-run & safety features",
+      "story": "US-011",
+      "status": "pending",
+      "priority": "high",
+      "depends_on": ["T-008"],
+      "description": "--dry-run flag on send, daily cap enforcement with warning, interactive confirmation by default, duplicate phone number prevention (never SMS same number twice), delay between sends to avoid carrier throttling.",
+      "files": [
+        "src/lowball/sender.py",
+        "src/lowball/cli.py"
+      ]
+    }
+  ],
+  "dependency_graph": {
+    "T-001": [],
+    "T-002": ["T-001"],
+    "T-003": ["T-002"],
+    "T-004": ["T-002"],
+    "T-005": ["T-002"],
+    "T-006": ["T-001"],
+    "T-007": [],
+    "T-008": ["T-004", "T-005", "T-006", "T-007"],
+    "T-009": ["T-008"],
+    "T-010": ["T-002"],
+    "T-011": ["T-008"]
+  },
+  "execution_order": [
+    {"phase": 1, "tasks": ["T-001", "T-007"], "description": "Foundation: project setup + templates (no deps)"},
+    {"phase": 2, "tasks": ["T-002", "T-006"], "description": "Core infra: database + Messages.app sender"},
+    {"phase": 3, "tasks": ["T-003", "T-004", "T-005", "T-010"], "description": "Features: scrapers, search mgmt, viewers (parallel)"},
+    {"phase": 4, "tasks": ["T-008"], "description": "Integration: the send command (ties everything together)"},
+    {"phase": 5, "tasks": ["T-009", "T-011"], "description": "Polish: response tracking + safety features"}
+  ]
+}
